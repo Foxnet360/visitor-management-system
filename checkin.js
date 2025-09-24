@@ -1,124 +1,112 @@
-const API_BASE = 'http://localhost:3000/api';
+import ApiService from './api.js';
+import { parsePDF417, showMessage } from './utils.js';
 
-document.getElementById('parseBtn').addEventListener('click', async () => {
-    const scannedData = document.getElementById('scanner').value.trim();
-    if (!scannedData) {
-        showMessage('Please enter scanned data.', 'error');
-        return;
+class CheckInApp {
+    constructor() {
+        this.init();
     }
 
-    const parsedData = parsePDF417(scannedData);
-    if (!parsedData) {
-        showMessage('Invalid PDF417 data format.', 'error');
-        return;
+    init() {
+        document.getElementById('parseBtn').addEventListener('click', this.handleParse.bind(this));
+        document.getElementById('checkinForm').addEventListener('submit', this.handleCheckIn.bind(this));
     }
 
-    // Fetch all visitors to check if exists
-    try {
-        const response = await fetch(`${API_BASE}/visitors`);
-        if (!response.ok) throw new Error('Failed to fetch visitors');
-        const visitors = await response.json();
+    async handleParse() {
+        const scannedData = document.getElementById('scanner').value.trim();
+        if (!scannedData) {
+            showMessage('message', 'Please enter scanned data.', 'error');
+            return;
+        }
 
-        const existingVisitor = visitors.find(v => v.email === parsedData.email);
+        const parsedData = parsePDF417(scannedData);
+        if (!parsedData) {
+            showMessage('message', 'Invalid PDF417 data format.', 'error');
+            return;
+        }
 
+        try {
+            const visitors = await ApiService.getVisitors();
+            const existingVisitor = visitors.find(v => v.email === parsedData.email);
+
+            this.populateForm(existingVisitor, parsedData);
+            document.getElementById('visitorForm').classList.remove('hidden');
+            showMessage('message', 'Data parsed successfully.', 'success');
+        } catch (error) {
+            showMessage('message', 'Error fetching visitors.', 'error');
+        }
+    }
+
+    populateForm(existingVisitor, parsedData) {
         const form = document.getElementById('checkinForm');
         const newFields = document.getElementById('newVisitorFields');
         const title = document.getElementById('formTitle');
 
         if (existingVisitor) {
-            // Returning visitor
             title.textContent = 'Returning Visitor';
-            newFields.style.display = 'none';
-            document.getElementById('name').value = existingVisitor.name;
-            document.getElementById('email').value = existingVisitor.email;
-            document.getElementById('phone').value = existingVisitor.phone || '';
-            document.getElementById('company').value = existingVisitor.company || '';
+            newFields.classList.add('hidden');
+            this.fillFormFields(existingVisitor);
             form.dataset.visitorId = existingVisitor.id;
         } else {
-            // New visitor
             title.textContent = 'New Visitor';
-            newFields.style.display = 'block';
-            document.getElementById('name').value = parsedData.name || '';
-            document.getElementById('email').value = parsedData.email || '';
-            document.getElementById('phone').value = parsedData.phone || '';
-            document.getElementById('company').value = parsedData.company || '';
-            form.dataset.visitorId = null;
+            newFields.classList.remove('hidden');
+            this.fillFormFields(parsedData);
+            form.dataset.visitorId = '';
         }
 
         document.getElementById('purpose').value = '';
-        document.getElementById('visitorForm').classList.remove('hidden');
-        showMessage('Data parsed successfully.', 'success');
-    } catch (error) {
-        console.error(error);
-        showMessage('Error fetching visitors.', 'error');
     }
-});
 
-document.getElementById('checkinForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
+    fillFormFields(data) {
+        document.getElementById('name').value = data.name || '';
+        document.getElementById('email').value = data.email || '';
+        document.getElementById('phone').value = data.phone || '';
+        document.getElementById('company').value = data.company || '';
+    }
 
-    const form = e.target;
-    const visitorId = form.dataset.visitorId;
-    const name = document.getElementById('name').value;
-    const email = document.getElementById('email').value;
-    const phone = document.getElementById('phone').value;
-    const company = document.getElementById('company').value;
-    const purpose = document.getElementById('purpose').value;
+    async handleCheckIn(e) {
+        e.preventDefault();
 
-    try {
-        let finalVisitorId = visitorId;
+        const form = e.target;
+        const visitorId = form.dataset.visitorId;
+        const formData = this.getFormData();
 
-        if (!visitorId) {
-            // Create new visitor
-            const createResponse = await fetch(`${API_BASE}/visitors`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, email, phone, company })
-            });
-            if (!createResponse.ok) {
-                const error = await createResponse.json();
-                throw new Error(error.error || 'Failed to create visitor');
+        try {
+            let finalVisitorId = visitorId;
+
+            if (!visitorId) {
+                const visitorData = {
+                    name: formData.name,
+                    email: formData.email,
+                    phone: formData.phone,
+                    company: formData.company
+                };
+                const newVisitor = await ApiService.createVisitor(visitorData);
+                finalVisitorId = newVisitor.id;
             }
-            const createData = await createResponse.json();
-            finalVisitorId = createData.id;
-        }
 
-        // Check-in
-        const checkinResponse = await fetch(`${API_BASE}/visits/check-in`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ visitor_id: finalVisitorId, purpose })
-        });
-        if (!checkinResponse.ok) {
-            const error = await checkinResponse.json();
-            throw new Error(error.error || 'Failed to check-in');
-        }
+            await ApiService.checkIn({
+                visitor_id: finalVisitorId,
+                purpose: formData.purpose
+            });
 
-        showMessage('Check-in successful!', 'success');
-        form.reset();
-        document.getElementById('visitorForm').classList.add('hidden');
-    } catch (error) {
-        console.error(error);
-        showMessage(error.message, 'error');
+            showMessage('message', 'Check-in successful!', 'success');
+            form.reset();
+            document.getElementById('visitorForm').classList.add('hidden');
+        } catch (error) {
+            showMessage('message', error.message, 'error');
+        }
     }
-});
 
-function parsePDF417(data) {
-    // Assume format: "Name:John Doe;Email:john@example.com;Phone:1234567890;Company:ABC"
-    const pairs = data.split(';');
-    const result = {};
-    pairs.forEach(pair => {
-        const [key, value] = pair.split(':');
-        if (key && value) {
-            result[key.trim().toLowerCase()] = value.trim();
-        }
-    });
-    return result.name && result.email ? result : null;
+    getFormData() {
+        return {
+            name: document.getElementById('name').value,
+            email: document.getElementById('email').value,
+            phone: document.getElementById('phone').value,
+            company: document.getElementById('company').value,
+            purpose: document.getElementById('purpose').value
+        };
+    }
 }
 
-function showMessage(text, type) {
-    const msg = document.getElementById('message');
-    msg.textContent = text;
-    msg.className = `block p-4 rounded-md ${type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
-    setTimeout(() => msg.classList.add('hidden'), 5000);
-}
+// Initialize the app
+new CheckInApp();

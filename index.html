@@ -7,8 +7,12 @@
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 min-h-screen">
-    <div class="container mx-auto px-4 py-8">
-        <h1 class="text-3xl font-bold text-center mb-8">Visitor Management System - Check-In</h1>
+    <header class="bg-white shadow">
+        <div class="container mx-auto px-4 py-6">
+            <h1 class="text-3xl font-bold text-center">Visitor Management System - Check-In</h1>
+        </div>
+    </header>
+    <main class="container mx-auto px-4 py-8">
 
         <div class="max-w-md mx-auto bg-white p-6 rounded-lg shadow-md">
             <label for="scanner" class="block text-sm font-medium text-gray-700 mb-2">Scan ID (PDF417 Data)</label>
@@ -45,9 +49,9 @@
             </form>
         </div>
 
-        <div id="message" class="hidden max-w-md mx-auto mt-4 p-4 rounded-md"></div>
-    </div>
+        <div id="message" class="hidden max-w-md mx-auto mt-4 p-4 rounded-md" role="alert" aria-live="polite"></div>
+    </main>
 
-    <script src="checkin.js"></script>
+    <script type="module" src="checkin.js"></script>
 </body>
 </html>

@@ -7,8 +7,12 @@
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 min-h-screen">
-    <div class="container mx-auto px-4 py-8">
-        <h1 class="text-3xl font-bold text-center mb-8">Visit Reports</h1>
+    <header class="bg-white shadow">
+        <div class="container mx-auto px-4 py-6">
+            <h1 class="text-3xl font-bold text-center">Visit Reports</h1>
+        </div>
+    </header>
+    <main class="container mx-auto px-4 py-8">
 
         <div class="bg-white p-6 rounded-lg shadow-md mb-8">
             <h2 class="text-xl font-semibold mb-4">Filter Reports</h2>
@@ -52,9 +56,9 @@
             <p id="totalVisits" class="mt-4 text-sm text-gray-600"></p>
         </div>
 
-        <div id="message" class="hidden mt-4 p-4 rounded-md"></div>
-    </div>
+        <div id="message" class="hidden mt-4 p-4 rounded-md" role="alert" aria-live="polite"></div>
+    </main>
 
-    <script src="reports.js"></script>
+    <script type="module" src="reports.js"></script>
 </body>
 </html>

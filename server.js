@@ -1,6 +1,8 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
+const logger = require('./middlewares/logger');
 
 // Initialize Express app
 const app = express();
@@ -23,15 +25,14 @@ app.get('/', (req, res) => {
   res.send('Visitor Management System API is running');
 });
 
+const errorHandler = require('./middlewares/errorHandler');
+
 // Error handling middleware
-app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Internal Server Error' });
-});
+app.use(errorHandler);
 
 // Start server
 app.listen(port, () => {
-  console.log(`Server running on port ${port}`);
+  logger.info(`Server running on port ${port}`);
 });
 
 module.exports = app; // For testing purposes
